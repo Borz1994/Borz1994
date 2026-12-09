@@ -77,6 +77,10 @@ export const STRINGS = {
     notePermissionMessage: 'Damit die Notiz überall sichtbar ist, braucht die App die Erlaubnis für Benachrichtigungen.',
     noteOpenSettings: 'Einstellungen öffnen',
     noteHint: 'Tipp: Nach einem Neustart des Handys einfach die App einmal öffnen – die Notiz wird dann wieder angeheftet.',
+    noteSubtitleIos: 'Heft ihn an dein iPhone – er erscheint auf dem Sperrbildschirm und in der Dynamic Island. Als Widget kannst du ihn zusätzlich auf den Home- und Sperrbildschirm legen.',
+    notePinnedStatusIos: '📌 Angeheftet – sichtbar auf dem Sperrbildschirm und in der Dynamic Island. Änderungen werden automatisch übernommen.',
+    noteHintIos: 'Tipp: iOS blendet angeheftete Notizen nach etwa 8 Stunden aus. Öffne die App einfach kurz, dann ist sie wieder da. Das Widget „Notiz“ bleibt immer sichtbar: lange auf den Home- oder Sperrbildschirm drücken → Bearbeiten → Widget hinzufügen.',
+    noteWidgetEmpty: 'Noch keine Notiz – tippe, um eine zu schreiben.',
   },
 
   ru: {
@@ -157,6 +161,10 @@ export const STRINGS = {
     notePermissionMessage: 'Чтобы заметка была видна везде, приложению нужно разрешение на уведомления.',
     noteOpenSettings: 'Открыть настройки',
     noteHint: 'Совет: после перезагрузки телефона просто открой приложение один раз – заметка снова закрепится.',
+    noteSubtitleIos: 'Закрепи её на iPhone – она появится на экране блокировки и в Dynamic Island. Как виджет её можно ещё добавить на домашний экран и экран блокировки.',
+    notePinnedStatusIos: '📌 Закреплено – видно на экране блокировки и в Dynamic Island. Изменения применяются автоматически.',
+    noteHintIos: 'Совет: iOS скрывает закреплённые заметки примерно через 8 часов. Просто ненадолго открой приложение – и она снова появится. Виджет «Заметка» виден всегда: долго нажми на домашний экран или экран блокировки → Изменить → Добавить виджет.',
+    noteWidgetEmpty: 'Заметки пока нет – нажми, чтобы написать.',
   },
 };
 

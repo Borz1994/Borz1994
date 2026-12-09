@@ -13,9 +13,10 @@ import {
 } from 'react-native';
 import PrimaryButton from '../components/PrimaryButton';
 import { useLocale } from '../context/LocaleContext';
-import { loadNote, saveNote, pinNote, unpinNote } from '../utils/stickyNote';
+import { loadNote, saveNote, pinNote, unpinNote, updateNoteWidget } from '../utils/stickyNote';
 import { colors, radius, spacing } from '../theme/colors';
 
+const IS_IOS = Platform.OS === 'ios';
 const NOTE_YELLOW = '#FFF4A8';
 const NOTE_YELLOW_DARK = '#E9D96A';
 
@@ -40,6 +41,8 @@ export default function NoteScreen() {
     if (!loaded) return;
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
+      // iOS-Widget zeigt immer den aktuellen Text (auch ohne Anheften).
+      updateNoteWidget(text, t.noteNotificationTitle, t.noteWidgetEmpty);
       if (pinned && !text.trim()) {
         // Leere Notiz: vom Handy lösen statt einen leeren Zettel zu zeigen.
         unpinNote();
@@ -94,7 +97,7 @@ export default function NoteScreen() {
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>{t.noteTitle}</Text>
-          <Text style={styles.subtitle}>{t.noteSubtitle}</Text>
+          <Text style={styles.subtitle}>{IS_IOS ? t.noteSubtitleIos : t.noteSubtitle}</Text>
 
           <View style={styles.paper}>
             <View style={styles.tape} />
@@ -111,7 +114,7 @@ export default function NoteScreen() {
           </View>
 
           <View style={[styles.status, pinned ? styles.statusOn : styles.statusOff]}>
-            <Text style={styles.statusText}>{pinned ? t.notePinnedStatus : t.noteUnpinnedStatus}</Text>
+            <Text style={styles.statusText}>{pinned ? (IS_IOS ? t.notePinnedStatusIos : t.notePinnedStatus) : t.noteUnpinnedStatus}</Text>
           </View>
 
           {pinned ? (
@@ -120,7 +123,7 @@ export default function NoteScreen() {
             <PrimaryButton title={t.notePin} onPress={handlePin} loading={busy} disabled={!loaded} />
           )}
 
-          <Text style={styles.hint}>{t.noteHint}</Text>
+          <Text style={styles.hint}>{IS_IOS ? t.noteHintIos : t.noteHint}</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

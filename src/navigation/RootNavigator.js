@@ -88,7 +88,7 @@ export default function RootNavigator() {
 
   // Angeheftete Notiz nach Handy-Neustart wiederherstellen (mit Titel in der gewählten Sprache).
   useEffect(() => {
-    if (isLoaded) restorePinnedNote(t.noteNotificationTitle).catch(() => {});
+    if (isLoaded) restorePinnedNote(t.noteNotificationTitle, t.noteWidgetEmpty).catch(() => {});
   }, [isLoaded, t]);
 
   // Tippen auf die Notiz in der Leiste öffnet direkt den Notiz-Tab.
