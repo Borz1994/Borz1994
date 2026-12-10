@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.borz1994.grundwortschatz"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,6 +20,37 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#2F6F5E"
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.borz1994.grundwortschatz.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.borz1994.grundwortschatz",
+          "widgets": [
+            {
+              "name": "NoteWidget",
+              "displayName": "Notiz",
+              "description": "Dein Notizzettel auf dem Home- und Sperrbildschirm.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    ]
   }
 }
