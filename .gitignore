@@ -42,3 +42,7 @@ yarn-error.*
 
 # local session state
 .claude/*.lock
+
+# Native-Ordner werden per "expo prebuild" erzeugt (Continuous Native Generation)
+/ios
+/android

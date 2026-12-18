@@ -5,6 +5,7 @@ import { useLocale } from './LocaleContext';
 import { useProgress } from './ProgressContext';
 import {
   addDays,
+  computePerfectStreak,
   computeProgress,
   computeUrgency,
   dayKey,
@@ -17,6 +18,7 @@ import {
   taskFromTemplate,
 } from '../utils/daily';
 import { ensureNotificationPermission, syncDailyNotifications } from '../utils/dailyNotifications';
+import { syncHomeWidget, syncTimerActivities } from '../widgets/syncWidgets';
 
 const STORAGE_KEY = 'daily_board_v1';
 
@@ -157,19 +159,33 @@ export function DailyProvider({ children }) {
         await ensureNotificationPermission(d.channelName);
       }
       const ts = Date.now();
-      const timerEnds = data.tasks
+      const running = data.tasks
         .map((task) => {
           const entry = getEntry(data.log, dayKey(ts), task.id);
           const p = computeProgress(task, entry, ts, { vocabToday });
-          return p.endsAt ? { task, endsAt: p.endsAt } : null;
+          if (!p.endsAt) return null;
+          // Startpunkt für den Fortschrittsbalken der Live Activity.
+          const start =
+            task.goal.mode === 'until' ? entry.startedAt || entry.sessionStart : p.endsAt - p.target;
+          return { task, endsAt: p.endsAt, ends: p.endsAt, start };
         })
         .filter(Boolean);
-      syncDailyNotifications({ tasks: data.tasks, log: data.log, now: ts, d, openToday: openCount, timerEnds });
+      syncDailyNotifications({ tasks: data.tasks, log: data.log, now: ts, d, openToday: openCount, timerEnds: running });
+      // iPhone: Home-/Lock-Screen-Widget und Live Activity aktualisieren.
+      syncHomeWidget({
+        tasks: data.tasks,
+        log: data.log,
+        now: ts,
+        d,
+        vocabToday,
+        perfectStreak: computePerfectStreak(data.tasks, data.log, ts),
+      });
+      syncTimerActivities(running, d);
     }, 800);
     return () => clearTimeout(handle);
     // `now` bewusst nicht als Abhängigkeit – nur echte Änderungen planen neu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoaded, data.tasks, todayLog, todayKey, d, openCount]);
+  }, [isLoaded, data.tasks, todayLog, todayKey, d, openCount, vocabToday]);
 
   // ---- Aktionen ----
 

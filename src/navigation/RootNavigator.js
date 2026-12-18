@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Animated, Easing, Platform, Text } from 'react-native';
+import { Animated, Easing, Linking, Platform, Text } from 'react-native';
 
 import HomeScreen from '../screens/HomeScreen';
 import ThemesScreen from '../screens/ThemesScreen';
@@ -106,25 +106,41 @@ function Tabs() {
 
 export default function RootNavigator() {
   const { t } = useLocale();
-  const pendingOpen = useRef(false);
+  const pendingOpen = useRef(null);
+
+  // Ziel öffnen (Tab "Heute" oder eine bestimmte Aufgabe) – wartet, bis die Navigation bereit ist.
+  const openTarget = (target) => {
+    if (!navigationRef.isReady()) {
+      pendingOpen.current = target;
+      return;
+    }
+    navigationRef.navigate('Tabs', { screen: 'Heute' });
+    if (target.taskId) navigationRef.navigate('TaskDetail', { taskId: target.taskId });
+  };
 
   // Tippt man auf eine Erinnerung, geht es direkt zum Tab "Heute".
-  useEffect(
-    () =>
-      addOpenFromNotificationListener(() => {
-        if (navigationRef.isReady()) navigationRef.navigate('Tabs', { screen: 'Heute' });
-        else pendingOpen.current = true;
-      }),
-    []
-  );
+  useEffect(() => addOpenFromNotificationListener(() => openTarget({})), []);
+
+  // Tippt man aufs iPhone-Widget oder die Live Activity: borz1994://today[/task/<id>]
+  useEffect(() => {
+    const handleUrl = (url) => {
+      if (!url || !url.startsWith('borz1994://')) return;
+      const match = url.match(/\/task\/([^/?#]+)/);
+      openTarget({ taskId: match ? decodeURIComponent(match[1]) : null });
+    };
+    Linking.getInitialURL().then(handleUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', (event) => handleUrl(event.url));
+    return () => sub.remove();
+  }, []);
 
   return (
     <NavigationContainer
       ref={navigationRef}
       onReady={() => {
         if (pendingOpen.current) {
-          pendingOpen.current = false;
-          navigationRef.navigate('Tabs', { screen: 'Heute' });
+          const target = pendingOpen.current;
+          pendingOpen.current = null;
+          openTarget(target);
         }
       }}
     >

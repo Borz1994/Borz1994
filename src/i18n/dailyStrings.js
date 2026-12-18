@@ -129,6 +129,13 @@ export const DAILY_DE = {
   notifTimerDoneBody: 'Du kannst jetzt aufhören – das Blinken ist aus.',
   channelName: 'Tägliche Erinnerungen',
 
+  // iPhone-Widget & Live Activity
+  wFrom: 'ab',
+  wSince: 'offen seit',
+  wLeft: 'noch',
+  laStayIn: 'Bleib dran – erst dann ist es geschafft',
+  laCanStop: 'Geschafft! Du kannst aufhören ✅',
+
   // Vorlagen
   tplQuran: 'Quran Hifz',
   tplVocab: 'Deutsch-Vokabeln',
@@ -254,6 +261,12 @@ export const DAILY_RU = {
   notifTimerDone: (title) => `✅ ${title}: получилось!`,
   notifTimerDoneBody: 'Теперь можно заканчивать – мигание выключено.',
   channelName: 'Ежедневные напоминания',
+
+  wFrom: 'с',
+  wSince: 'ждёт уже',
+  wLeft: 'ещё',
+  laStayIn: 'Не сдавайся – ещё немного',
+  laCanStop: 'Получилось! Можно заканчивать ✅',
 
   tplQuran: 'Заучивание Корана',
   tplVocab: 'Немецкие слова',
