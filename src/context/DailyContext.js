@@ -18,7 +18,7 @@ import {
   taskFromTemplate,
 } from '../utils/daily';
 import { ensureNotificationPermission, syncDailyNotifications } from '../utils/dailyNotifications';
-import { syncHomeWidget, syncTimerActivities } from '../widgets/syncWidgets';
+import { addWidgetTapListener, syncHomeWidget, syncTimerActivities } from '../widgets/syncWidgets';
 
 const STORAGE_KEY = 'daily_board_v1';
 
@@ -63,14 +63,22 @@ export function DailyProvider({ children }) {
   }, [data, isLoaded]);
 
   // Uhr: alle 30 s und beim Zurückkehren in die App aktualisieren.
+  // `widgetPoke` sorgt dafür, dass dann auch das iPhone-Widget abgeglichen wird
+  // (dort abgehakte Aufgaben werden übernommen).
+  const [widgetPoke, setWidgetPoke] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30 * 1000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setNow(Date.now());
+      if (state === 'active') {
+        setNow(Date.now());
+        setWidgetPoke((n) => n + 1);
+      }
     });
+    const removeTap = addWidgetTapListener(() => setWidgetPoke((n) => n + 1));
     return () => {
       clearInterval(id);
       sub.remove();
+      removeTap();
     };
   }, []);
 
@@ -171,21 +179,68 @@ export function DailyProvider({ children }) {
         })
         .filter(Boolean);
       syncDailyNotifications({ tasks: data.tasks, log: data.log, now: ts, d, openToday: openCount, timerEnds: running });
-      // iPhone: Home-/Lock-Screen-Widget und Live Activity aktualisieren.
-      syncHomeWidget({
-        tasks: data.tasks,
-        log: data.log,
-        now: ts,
-        d,
-        vocabToday,
-        perfectStreak: computePerfectStreak(data.tasks, data.log, ts),
-      });
+      // iPhone: Live Activity für laufende Timer.
       syncTimerActivities(running, d);
     }, 800);
     return () => clearTimeout(handle);
     // `now` bewusst nicht als Abhängigkeit – nur echte Änderungen planen neu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, data.tasks, todayLog, todayKey, d, openCount, vocabToday]);
+
+  // iPhone-Widget: zuerst im Widget Abgehaktes übernehmen, dann neuen Stand senden.
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  // Gibt true zurück, wenn sich durch das Widget etwas geändert hat.
+  const applyWidgetChanges = useCallback(
+    (changes) => {
+      const current = dataRef.current;
+      const relevant = changes.filter((c) => {
+        const task = current.tasks.find((x) => x.id === c.taskId);
+        if (!task || !c.day) return false;
+        const entry = getEntry(current.log, dayKey(c.day), c.taskId);
+        if (task.goal?.type === 'check' && 'chk' in c) return !!entry.checked !== !!c.chk;
+        if (task.goal?.type === 'count' && 'cnt' in c) return (entry.count || 0) !== c.cnt;
+        return false;
+      });
+      if (!relevant.length) return false;
+      mutate((prev) => {
+        const log = { ...prev.log };
+        relevant.forEach((c) => {
+          const key = dayKey(c.day);
+          const day = { ...(log[key] || {}) };
+          const entry = { ...(day[c.taskId] || {}) };
+          if ('chk' in c) entry.checked = !!c.chk;
+          if ('cnt' in c) entry.count = Math.max(0, c.cnt);
+          day[c.taskId] = entry;
+          log[key] = day;
+        });
+        return { ...prev, log };
+      });
+      setNow(Date.now());
+      return true;
+    },
+    [mutate]
+  );
+
+  useEffect(() => {
+    if (!isLoaded) return undefined;
+    const handle = setTimeout(() => {
+      const ts = Date.now();
+      syncHomeWidget(
+        {
+          tasks: data.tasks,
+          log: data.log,
+          now: ts,
+          d,
+          vocabToday,
+          perfectStreak: computePerfectStreak(data.tasks, data.log, ts),
+        },
+        applyWidgetChanges
+      );
+    }, 600);
+    return () => clearTimeout(handle);
+  }, [isLoaded, data, todayKey, d, vocabToday, widgetPoke, applyWidgetChanges]);
 
   // ---- Aktionen ----
 

@@ -20,6 +20,7 @@ function getWidgets() {
     cached = {
       TodayWidget: require('./TodayWidget').default,
       TimerActivity: require('./TimerActivity').default,
+      api: require('expo-widgets'),
     };
   } catch (e) {
     cached = null;
@@ -42,11 +43,18 @@ export function buildWidgetProps({ tasks, log, now, d, vocabToday, perfectStreak
         const at = offset === 0 ? now : start;
         const progress = computeProgress(task, entry, at, { vocabToday: offset === 0 ? vocabToday : 0 });
         const rem = timeOnDay(start, task.reminder);
+        const kind = task.goal?.type === 'check' || task.goal?.type === 'count' ? task.goal.type : 'other';
         return {
           id: task.id,
           e: task.emoji,
           t: task.title,
           c: task.color,
+          // Im Widget abhakbar (k = 'check') bzw. hochzählbar (k = 'count').
+          k: kind,
+          chk: !!entry.checked,
+          cnt: entry.count || 0,
+          tgt: task.goal?.target || 1,
+          unit: task.goal?.unit || '',
           done: offset === 0 && progress.done,
           rem,
           urg: rem + URGENT_AFTER_MS,
@@ -72,36 +80,75 @@ export function buildWidgetProps({ tasks, log, now, d, vocabToday, perfectStreak
       since: d.wSince,
       left: d.wLeft,
       done: d.doneLabel,
+      tapToCheck: d.tapToCheck,
       // Fertige Texte für 0…n offene Aufgaben (richtige Mehrzahl, auch auf Russisch).
       openLabels: Array.from({ length: tasks.length + 1 }, (_, n) => d.widgetOpen(n)),
     },
+    changed: {},
     days,
   };
 }
 
-// Zeitpunkte, an denen sich das Widget ändern soll (Blink-Zeit, "überfällig", Mitternacht, Timer-Ende).
+// Ein Eintrag jetzt + einer pro Mitternacht. Mehr Einträge pro Tag gehen nicht:
+// iOS speichert ein Abhaken im Widget nur im gerade sichtbaren Eintrag, ein
+// späterer Eintrag würde es wieder rückgängig machen. Die Zeit-Anzeige im Widget
+// läuft trotzdem live (Uhr + Dringlichkeits-Balken).
 export function buildTimelineDates(props, now) {
   const dates = new Set([now]);
   props.days.forEach((day) => {
     if (day.start > now) dates.add(day.start);
-    day.tasks.forEach((t) => {
-      if (t.rem > now) dates.add(t.rem);
-      if (t.urg > now) dates.add(t.urg);
-      if (t.ends > now) dates.add(t.ends);
-    });
   });
   return [...dates].sort((a, b) => a - b).slice(0, MAX_ENTRIES);
 }
 
+// Liest, was im Widget abgehakt/hochgezählt wurde: [{ taskId, day, chk?, cnt?, at }]
+export async function readWidgetChanges() {
+  const w = getWidgets();
+  if (!w) return [];
+  try {
+    const entries = await w.TodayWidget.getTimeline();
+    const latest = {};
+    entries.forEach((entry) => {
+      const changed = (entry.props && entry.props.changed) || {};
+      Object.keys(changed).forEach((taskId) => {
+        const change = changed[taskId];
+        if (!latest[taskId] || (change.at || 0) > (latest[taskId].at || 0)) latest[taskId] = { taskId, ...change };
+      });
+    });
+    return Object.values(latest);
+  } catch (e) {
+    return [];
+  }
+}
+
+// Meldet sich, wenn im Widget getippt wird, während die App im Hintergrund noch lebt.
+export function addWidgetTapListener(callback) {
+  const w = getWidgets();
+  if (!w) return () => {};
+  try {
+    const sub = w.api.addUserInteractionListener((event) => {
+      if (event.source === 'TodayWidget') callback(event);
+    });
+    return () => sub.remove();
+  } catch (e) {
+    return () => {};
+  }
+}
+
 let lastWidgetJson = '';
 
-export function syncHomeWidget(args) {
+// 1. Erst Änderungen aus dem Widget übernehmen (applyChanges gibt true zurück,
+//    wenn sich dadurch App-Daten geändert haben – dann folgt ohnehin ein neuer Sync).
+// 2. Sonst den aktuellen Stand ans Widget schicken.
+export async function syncHomeWidget(args, applyChanges) {
   const w = getWidgets();
   if (!w) return;
   try {
+    const changes = await readWidgetChanges();
+    if (changes.length && applyChanges && applyChanges(changes)) return;
     const props = buildWidgetProps(args);
     const json = JSON.stringify(props);
-    if (json === lastWidgetJson) return;
+    if (json === lastWidgetJson && !changes.length) return;
     lastWidgetJson = json;
     const dates = buildTimelineDates(props, args.now);
     w.TodayWidget.updateTimeline(dates.map((ts) => ({ date: new Date(ts), props })));
