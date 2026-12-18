@@ -1,3 +1,5 @@
+import { DAILY_DE, DAILY_RU } from './dailyStrings';
+
 export const STRINGS = {
   de: {
     appTitle: 'Deutsch Grundwortschatz',
@@ -15,6 +17,8 @@ export const STRINGS = {
     tabStart: 'Start',
     tabThemes: 'Themen',
     tabReview: 'Prüfungen',
+    tabToday: 'Heute',
+    daily: DAILY_DE,
 
     themesTitle: 'Themen',
     themesSubtitle: (count) => `${count} Kategorien · nach Thema gruppiert`,
@@ -79,6 +83,8 @@ export const STRINGS = {
     tabStart: 'Главная',
     tabThemes: 'Темы',
     tabReview: 'Проверка',
+    tabToday: 'Сегодня',
+    daily: DAILY_RU,
 
     themesTitle: 'Темы',
     themesSubtitle: (count) => `${count} категорий · сгруппировано по темам`,

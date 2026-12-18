@@ -1,8 +1,8 @@
-import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useEffect, useRef } from 'react';
+import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text } from 'react-native';
+import { Animated, Easing, Platform, Text } from 'react-native';
 
 import HomeScreen from '../screens/HomeScreen';
 import ThemesScreen from '../screens/ThemesScreen';
@@ -10,11 +10,17 @@ import ReviewScreen from '../screens/ReviewScreen';
 import ThemeDetailScreen from '../screens/ThemeDetailScreen';
 import FlashcardScreen from '../screens/FlashcardScreen';
 import QuizScreen from '../screens/QuizScreen';
+import TodayScreen from '../screens/TodayScreen';
+import TaskDetailScreen from '../screens/TaskDetailScreen';
+import TaskEditScreen from '../screens/TaskEditScreen';
+import { useDaily } from '../context/DailyContext';
+import { addOpenFromNotificationListener } from '../utils/dailyNotifications';
 import { colors } from '../theme/colors';
 import { useLocale } from '../context/LocaleContext';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
+const navigationRef = createNavigationContainerRef();
 
 function TabIcon({ symbol, focused }) {
   return (
@@ -22,16 +28,54 @@ function TabIcon({ symbol, focused }) {
   );
 }
 
+// Glocke, die pulsiert, solange heute noch etwas offen ist.
+function PulsingBell({ active, focused }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!active) {
+      scale.setValue(1);
+      return undefined;
+    }
+    const useNativeDriver = Platform.OS !== 'web';
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scale, { toValue: 1.3, duration: 500, easing: Easing.out(Easing.ease), useNativeDriver }),
+        Animated.timing(scale, { toValue: 1, duration: 500, easing: Easing.in(Easing.ease), useNativeDriver }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active, scale]);
+  return (
+    <Animated.Text style={{ fontSize: 20, opacity: focused || active ? 1 : 0.5, transform: [{ scale }] }}>
+      {active ? '🔔' : '✅'}
+    </Animated.Text>
+  );
+}
+
 function Tabs() {
   const { t } = useLocale();
+  const { openCount, statuses } = useDaily();
+  const anyDue = statuses.some((s) => s.urgency === 'due' || s.urgency === 'urgent');
   return (
     <Tab.Navigator
+      initialRouteName="Heute"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
       }}
     >
+      <Tab.Screen
+        name="Heute"
+        component={TodayScreen}
+        options={{
+          tabBarLabel: t.tabToday,
+          tabBarBadge: openCount > 0 ? openCount : undefined,
+          tabBarBadgeStyle: { backgroundColor: anyDue ? colors.error : colors.textMuted },
+          tabBarIcon: ({ focused }) => <PulsingBell active={anyDue && openCount > 0} focused={focused} />,
+        }}
+      />
       <Tab.Screen
         name="Start"
         component={HomeScreen}
@@ -62,8 +106,28 @@ function Tabs() {
 
 export default function RootNavigator() {
   const { t } = useLocale();
+  const pendingOpen = useRef(false);
+
+  // Tippt man auf eine Erinnerung, geht es direkt zum Tab "Heute".
+  useEffect(
+    () =>
+      addOpenFromNotificationListener(() => {
+        if (navigationRef.isReady()) navigationRef.navigate('Tabs', { screen: 'Heute' });
+        else pendingOpen.current = true;
+      }),
+    []
+  );
+
   return (
-    <NavigationContainer>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => {
+        if (pendingOpen.current) {
+          pendingOpen.current = false;
+          navigationRef.navigate('Tabs', { screen: 'Heute' });
+        }
+      }}
+    >
       <Stack.Navigator screenOptions={{ headerTintColor: colors.primary }}>
         <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
         <Stack.Screen
@@ -80,6 +144,12 @@ export default function RootNavigator() {
           name="Quiz"
           component={QuizScreen}
           options={{ title: t.tabReview, headerBackTitle: t.back }}
+        />
+        <Stack.Screen name="TaskDetail" component={TaskDetailScreen} options={{ headerBackTitle: t.back }} />
+        <Stack.Screen
+          name="TaskEdit"
+          component={TaskEditScreen}
+          options={{ headerBackTitle: t.back, presentation: 'modal' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
